@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Share location · Saathi</title>
+<style>
+body{background:#0c0c0e;color:white;font:16px/1.6 system-ui;margin:8vh auto;padding:20px;max-width:440px}
+main{background:#202023;padding:26px;border-radius:22px}
+strong{color:#ff5962}p{color:#ccc}button{background:#dc0017;color:white;font:inherit;font-weight:bold;border:0;border-radius:12px;padding:14px;width:100%}
+button:disabled{opacity:.5}
+</style>
+<main>
+<strong>Saathi · Assistant</strong>
+<h1>Share your location</h1>
+<b id="trip"></b>
+<p>Only start if this is your assignment. The customer can see your precise location while you share. Keep this page open. The link expires four hours after creation. Stopping revokes it.</p>
+<button disabled id="toggle">Start sharing</button>
+<p role="status" id="message">Checking your link…</p>
+</main>
+<script>
+const [id,key] = location.hash.slice(1).split(".");
+const button = document.querySelector("button");
+const message = document.querySelector("#message");
+let active = false, timer;
+async function send(data) {
+  const response = await fetch("/api/location", {
+    method:"POST", keepalive:true, headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({id,key,...data})
+  });
+  const result = await response.json();
+  if (!response.ok) throw Error(result.error);
+  return result;
+}
+send({info:true}).then(result => {
+  document.querySelector("#trip").textContent = result.trip;
+  if (!navigator.geolocation || !isSecureContext) throw Error("Location requires HTTPS or localhost.");
+  message.textContent = "Location is off.";
+  button.disabled = false;
+}).catch(error => message.textContent = error.message);
+function stop() {
+  if (!active) return;
+  active = false;
+  clearTimeout(timer);
+  button.disabled = true;
+  button.textContent = "Sharing stopped";
+  message.textContent = "No more positions will be sent.";
+  send({stop:true}).catch(() => message.textContent = "Stopped locally. The last position expires within 45 seconds.");
+}
+function locate() {
+  navigator.geolocation.getCurrentPosition(async position => {
+    if (!active) return;
+    const {latitude:lat, longitude:lng, accuracy} = position.coords;
+    try {
+      await send({lat,lng,accuracy});
+      if (!active) return;
+      message.textContent = "Shared at " + new Date().toLocaleTimeString();
+      timer = setTimeout(locate,10000);
+    } catch (error) {
+      if (!active) return;
+      stop();
+      message.textContent = error.message;
+    }
+  }, error => {
+    if (!active) return;
+    message.textContent = error.message;
+    timer = setTimeout(locate,10000);
+    if (error.code === 1) {
+      clearTimeout(timer);
+      active = false;
+      button.textContent = "Try again";
+    }
+  }, {enableHighAccuracy:true,timeout:15000,maximumAge:0});
+}
+button.onclick = () => {
+  if (active) return stop();
+  active = true;
+  button.textContent = "Stop sharing";
+  message.textContent = "Getting your position…";
+  locate();
+};
+window.addEventListener("pagehide",stop);
+</script>
+</html>
