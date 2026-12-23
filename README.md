@@ -25,3 +25,9 @@ Open /customer/ for Saathi Customer or /admin/ for Saathi Admin. Install each fr
 Build the Dockerfile and run one instance behind HTTPS at the domain root. Set SAATHI_ADMIN_EMAIL and a unique SAATHI_ADMIN_PASSWORD (16+ characters) through hosting secrets. Mount writable persistent storage at /app/data for user node. Never publish the data directory. This demo uses a JSON store and in-memory sessions. Restarts invalidate logins and sharing links.
 
 After assigning a booking, create an assistant link in the admin dashboard. Send it privately to the assigned assistant. Anyone holding the link can submit positions for that booking. The assistant must start sharing and leave the page open. My bookings refreshes every ten seconds. Maps opens the latest point as a snapshot.
+
+## Render deployment
+
+[Deploy to Render](https://render.com/deploy?repo=https://github.com/amquantumleaprealestate-dotcom/saathi)
+
+The Blueprint creates one paid Starter service with a 1 GB persistent disk for both apps. Set the admin email in lowercase and a unique password of at least 16 characters in Render. Check the quoted charges before deploying. Use the assigned HTTPS domain with /customer/ and /admin/. The new service starts without local account or booking records.
