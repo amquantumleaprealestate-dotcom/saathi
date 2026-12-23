@@ -1,9 +1,9 @@
 {
   "id": "/",
-  "name": "Saathi Shopping Assistant",
+  "name": "Saathi Customer",
   "short_name": "Saathi",
-  "start_url": "/",
-  "scope": "/",
+  "start_url": "/customer/",
+  "scope": "/customer/",
   "display": "standalone",
   "theme_color": "#0c0c0e",
   "background_color": "#0c0c0e",

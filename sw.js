@@ -1,5 +1,5 @@
-const version = 'saathi-shell-v1';
-const files = ['/', '/install.js', '/manifest.webmanifest', '/icon-180.png', '/icon-192.png', '/icon-512.png'];
+const version = 'saathi-shell-v2';
+const files = ['/customer/', '/admin/', '/admin.webmanifest', '/icon-admin-180.png', '/icon-admin-192.png', '/icon-admin-512.png', '/', '/install.js', '/manifest.webmanifest', '/icon-180.png', '/icon-192.png', '/icon-512.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(version).then(cache => cache.addAll(files)));
 });

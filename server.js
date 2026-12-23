@@ -296,6 +296,8 @@ function handleApi(request, response, url) {
 }
 
 const assets = new Map([
+  ["/admin.webmanifest", "application/manifest+json"],
+  ...[180,192,512].map(size => ["/icon-admin-" + size + ".png", "image/png"]),
   ["/manifest.webmanifest", "application/manifest+json"],
   ["/install.js", "text/javascript"],
   ["/sw.js", "text/javascript"],
@@ -311,6 +313,18 @@ const server = http.createServer((request, response) => {
   if (request.method === "GET" && url.pathname === "/share") {
     response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
     return fs.createReadStream(path.join(__dirname, "share.html")).pipe(response);
+  }
+  if (request.method === "GET" && ["/customer", "/admin"].includes(url.pathname)) {
+    response.writeHead(302, { Location: url.pathname + "/" });
+    return response.end();
+  }
+  if (request.method === "GET" && ["/customer/", "/admin/"].includes(url.pathname)) {
+    const admin = url.pathname === "/admin/";
+    let html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8")
+      .replace(/<title>.*?<\/title>/, admin ? "<title>Saathi Admin</title>" : "<title>Saathi Customer</title>");
+    if (admin) html = html.replace("/manifest.webmanifest", "/admin.webmanifest").replaceAll('href="/icon-', 'href="/icon-admin-');
+    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
+    return response.end(html);
   }
   if (url.pathname.startsWith("/api/")) {
     Promise.resolve(handleApi(request, response, url)).catch((error) => {

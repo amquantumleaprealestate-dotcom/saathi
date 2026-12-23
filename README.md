@@ -16,9 +16,9 @@ Local admin email defaults to `admin@saathi.in`. Without SAATHI_ADMIN_PASSWORD t
 
 Use HTTPS and a production-grade database and authentication setup before deploying publicly. Existing bookings created by the earlier browser-only prototype are stored in that browser's local storage and do not automatically appear on the shared server; customers need to create an account and booking on the server-backed app.
 
-## Customer PWA
+## Customer and admin apps
 
-Open the HTTPS root in a supported browser and choose Install Saathi or the browser install command. On iPhone use Safari > Share > Add to Home Screen. After the first online visit, the app shell can load offline. Account access, bookings and tracking require a connection.
+Open /customer/ for Saathi Customer or /admin/ for Saathi Admin. Install each from its own page over HTTPS or localhost. Each app has its own icon, launch URL and session. Existing users should sign in again after this upgrade. Both apps share the same server. The admin app includes booking status filters, assignment controls and private sharing links. On iPhone use Safari > Share > Add to Home Screen. After the first online visit, the app shell can load offline. Account access, bookings and tracking require a connection.
 
 ## Container deployment
 
