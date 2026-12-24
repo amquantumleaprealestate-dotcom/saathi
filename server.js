@@ -13,6 +13,11 @@ if (process.env.NODE_ENV === "production" || !["127.0.0.1","localhost","::1"].in
     throw Error("Set a private SAATHI_ADMIN_EMAIL and a unique SAATHI_ADMIN_PASSWORD of at least 16 characters.");
   }
 }
+// Local admin settings are excluded from Git and deployment builds.
+const localEnv = path.join(__dirname, ".env.local");
+if (process.env.NODE_ENV !== "production" && ["127.0.0.1", "localhost", "::1"].includes(HOST) && fs.existsSync(localEnv)) {
+  process.loadEnvFile(localEnv);
+}
 const adminPassword = process.env.SAATHI_ADMIN_PASSWORD || crypto.randomBytes(18).toString("base64url");
 const DATA_DIR = path.join(__dirname, "data");
 const DATA_FILE = path.join(DATA_DIR, "saathi.json");
@@ -296,6 +301,8 @@ function handleApi(request, response, url) {
 }
 
 const assets = new Map([
+  ["/leaflet.js", "text/javascript"],
+  ["/leaflet.css", "text/css"],
   ["/admin.webmanifest", "application/manifest+json"],
   ...[180,192,512].map(size => ["/icon-admin-" + size + ".png", "image/png"]),
   ["/manifest.webmanifest", "application/manifest+json"],

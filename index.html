@@ -10,6 +10,8 @@
   <link rel="icon" href="/icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Saathi — Shopping, made easier</title>
+  <link rel="stylesheet" href="/leaflet.css">
+  <script defer src="/leaflet.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap');
 
@@ -223,6 +225,14 @@
       .dashboard-app .admin-stats { gap:6px }
       .dashboard-app .stat-card { padding:10px }
     }
+    .tracker { margin-top:14px; border-radius:12px; overflow:hidden; background:#151518 }
+    .tracker-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:12px }
+    .tracker-head strong { font-size:14px }
+    .tracker small { display:block; color:var(--muted); margin-top:4px; font-size:11px }
+    .tracker-map { height:clamp(230px,33vh,340px); isolation:isolate; background:#ddd; color-scheme:light }
+    .tracker-map .leaflet-control-attribution { font-size:10px }
+    .tracker .map-note { padding:8px 12px; margin:0 }
+    .assistant-marker { display:grid; place-items:center; border-radius:50%; background:#dc0017; color:white; border:3px solid white; box-shadow:0 2px 9px #0006; font:bold 13px sans-serif }
     [hidden] { display:none !important }
     #offline { padding:12px; color:var(--accent); font-size:14px }
   </style>
@@ -368,15 +378,81 @@
         return '<span class="status status-pending">● Awaiting confirmation</span>';
       }
 
+      const trackers = new Map();
+
       function trackingCard(booking) {
-        const fix = booking.location;
-        if (!fix || Date.now() - fix.at >= 45000) return '<div class="demo-note">Location unavailable. Updates appear here when your assistant shares their position.</div>';
-        const coords = fix.lat + "," + fix.lng;
-        return '<div class="booking-price" data-fix-time="' + fix.at + '"><span><strong>Assistant location</strong><br>Updated ' +
-          new Date(fix.at).toLocaleTimeString() + ' &middot; Accuracy ' + Math.ceil(fix.accuracy) +
-          ' m</span><a class="btn btn-primary btn-small" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&amp;query=' +
-          coords + '">Track on Maps</a></div>';
+        return '<section class="tracker" data-tracker="' + escapeHtml(booking.id) + '" aria-label="Assistant location"></section>';
       }
+
+      function clearTracker(card) {
+        const tracker = trackers.get(card);
+        if (tracker) {
+          tracker.observer.disconnect();
+          tracker.map.remove();
+          trackers.delete(card);
+        }
+        card.replaceChildren();
+        delete card.dataset.fixTime;
+      }
+
+      function unavailable(card) {
+        clearTracker(card);
+        card.innerHTML = '<div class="demo-note">Location unavailable. The map appears when your assistant shares a fresh position.</div>';
+      }
+
+      function updateTrackers() {
+        document.querySelectorAll("[data-tracker]").forEach(card => {
+          const booking = state.bookings.find(item => item.id === card.dataset.tracker);
+          const fix = booking?.location;
+          if (!fix || booking.status !== "assigned" || Date.now() - fix.at >= 45000) {
+            if (!card.querySelector(".demo-note")) unavailable(card);
+            return;
+          }
+          const assistant = assistants[booking.assistantIndex];
+          const point = [fix.lat, fix.lng];
+          let tracker = trackers.get(card);
+          if (!tracker) {
+            card.innerHTML = '<div class="tracker-head"><div><strong>Live location</strong><small class="fix-info"></small></div>' +
+              '<a class="btn btn-light btn-small" target="_blank" rel="noopener noreferrer">Open in Maps</a></div>' +
+              '<div class="tracker-map"></div><small class="map-note" hidden></small>';
+          }
+          card.dataset.fixTime = fix.at;
+          card.querySelector(".fix-info").textContent = "Updated " + new Date(fix.at).toLocaleTimeString() + " | Accuracy " + Math.ceil(fix.accuracy) + " m";
+          card.querySelector(".tracker-head a").href = "https://www.google.com/maps/search/?api=1&query=" + point.join(",");
+          const canvas = card.querySelector(".tracker-map");
+          const note = card.querySelector(".map-note");
+          if (!window.L) {
+            canvas.hidden = true;
+            note.hidden = false;
+            note.textContent = "Map unavailable. Open in Maps to see the latest position.";
+            return;
+          }
+          if (!tracker) {
+            const map = L.map(canvas, {scrollWheelZoom:false, maxZoom:19, minZoom:3}).setView(point, 16);
+            L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+              maxZoom:19,
+              attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            }).on("tileerror", () => {
+              note.hidden = false;
+              note.textContent = "Some map tiles failed to load. Use Open in Maps for the latest position.";
+            }).on("load", () => {
+              if (canvas.querySelector(".leaflet-tile-loaded")) note.hidden = true;
+            }).addTo(map);
+            const circle = L.circle(point, {radius:fix.accuracy, color:"#dc0017", weight:1, fillOpacity:0.1}).addTo(map);
+            const marker = L.marker(point, {title:assistant.name, icon:L.divIcon({
+              className:"assistant-marker", html:escapeHtml(assistant.initials), iconSize:[38,38]
+            })}).bindTooltip(assistant.name, {direction:"top", offset:[0,-18]}).addTo(map);
+            const observer = new ResizeObserver(() => map.invalidateSize());
+            observer.observe(canvas);
+            tracker = {map, marker, circle, observer};
+            trackers.set(card, tracker);
+          }
+          tracker.marker.setLatLng(point);
+          tracker.circle.setLatLng(point).setRadius(fix.accuracy);
+          tracker.map.panTo(point, {animate:false});
+        });
+      }
+      window.addEventListener("load", updateTrackers);
 
       function customerBookingCard(booking) {
         var assistant = booking.assistantIndex === null || booking.assistantIndex === undefined ? null : assistants[booking.assistantIndex];
@@ -413,6 +489,7 @@
       }
 
       function render() {
+        for (const card of trackers.keys()) clearTracker(card);
         var nav = document.getElementById("nav-actions");
         var app = document.getElementById("app");
         var footer = document.getElementById("footer");
@@ -437,6 +514,7 @@
           footer.style.display = "none";
         } else if (page === "dashboard" && state.user && state.user.role !== "admin") {
           app.innerHTML = dashboardTemplate();
+          updateTrackers();
           footer.style.display = "none";
         } else if (page === "admin" && state.user && state.user.role === "admin") {
           app.innerHTML = adminTemplate();
@@ -455,8 +533,12 @@
           var result = await apiRequest("/api/bookings");
           if (!state.user || state.token !== requestedToken) return;
           if (page !== landing) return;
+          // Keep the map and its zoom controls mounted during position-only polls.
+          const details = bookings => JSON.stringify(bookings, (key, value) => key === "location" ? undefined : value);
+          const locationOnly = page === "dashboard" && details(state.bookings) === details(result.bookings);
           state.bookings = result.bookings;
-          render();
+          if (locationOnly) updateTrackers();
+          else render();
         } catch (error) {
           if (error.status === 401) {
             state = {user:null,token:"",bookings:[]};
@@ -634,8 +716,7 @@
       window.setInterval(function () {
         document.querySelectorAll("[data-fix-time]").forEach(function (card) {
           if (Date.now() - Number(card.dataset.fixTime) >= 45000) {
-            card.textContent = "Location unavailable. Waiting for a fresh update.";
-            card.removeAttribute("data-fix-time");
+            unavailable(card);
           }
         });
       }, 1000);

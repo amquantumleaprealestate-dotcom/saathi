@@ -24,7 +24,7 @@ Open /customer/ for Saathi Customer or /admin/ for Saathi Admin. Install each fr
 
 Build the Dockerfile and run one instance behind HTTPS at the domain root. Set SAATHI_ADMIN_EMAIL and a unique SAATHI_ADMIN_PASSWORD (16+ characters) through hosting secrets. Mount writable persistent storage at /app/data for user node. Never publish the data directory. This demo uses a JSON store and in-memory sessions. Restarts invalidate logins and sharing links.
 
-After assigning a booking, create an assistant link in the admin dashboard. Send it privately to the assigned assistant. Anyone holding the link can submit positions for that booking. The assistant must start sharing and leave the page open. My bookings refreshes every ten seconds. Maps opens the latest point as a snapshot.
+After assigning a booking, create an assistant link in the admin dashboard. Send it privately to the assigned assistant. Anyone holding the link can submit positions for that booking. The assistant must start sharing and leave the page open. My bookings refreshes every ten seconds. The booking card follows the latest GPS position on a Leaflet map. The circle shows GPS accuracy. Map tiles come from OpenStreetMap and require an internet connection. Open in Maps opens a snapshot. The card clears when sharing stops or a fix reaches 45 seconds old.
 
 ## Render deployment
 
